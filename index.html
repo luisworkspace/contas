@@ -37,6 +37,7 @@ label{display:block;margin-bottom:10px;font-size:14px;color:var(--fraco)}
 input,select{display:block;width:100%;font-size:17px;padding:11px;margin-top:4px;border:1px solid #8886;border-radius:10px;background:var(--fundo);color:var(--texto);min-height:46px}
 .acoes{display:flex;justify-content:space-between;margin-top:8px}
 .principal{background:var(--cor);color:#fff;border-radius:10px;padding:0 24px}
+#resumo{display:block;margin:4px auto 12px}
 .excluir{display:block;width:100%;color:var(--perigo)}
 #pessoas{display:flex;gap:8px;overflow-x:auto;padding:12px 12px 0}
 #pessoas button{flex-shrink:0;background:var(--cartao);border-radius:22px;padding:6px 16px;white-space:nowrap;font-size:15px}
@@ -49,6 +50,7 @@ input,select{display:block;width:100%;font-size:17px;padding:11px;margin-top:4px
 </header>
 <nav id="pessoas" aria-label="Filtrar por pessoa"></nav>
 <ul id="lista"></ul>
+<button id="resumo" class="principal" hidden>Enviar resumo</button>
 <div class="backup">
   <button id="exportar">Salvar backup</button>
   <button id="importar">Restaurar</button>
@@ -138,6 +140,7 @@ function desenhar() {
   $('titulo').textContent = new Date(Math.floor(mes / 12), mes % 12, 1)
     .toLocaleDateString('pt-BR', {month:'long', year:'numeric'});
   chips();
+  $('resumo').hidden = !filtro || !abertas(filtro).length;
   const itens = doMes(mes, filtro)
     .sort((a, b) => a.dia - b.dia || a.desc.localeCompare(b.desc));
   $('lista').replaceChildren();
@@ -267,6 +270,67 @@ $('cancelar').onclick = () => $('dlg').close();
 $('novo').onclick = () => abrir(null);
 $('ant').onclick = () => { mes--; desenhar(); };
 $('prox').onclick = () => { mes++; desenhar(); };
+
+// despesas em aberto da pessoa, incluindo meses anteriores
+function abertas(pessoa) {
+  const inicio = Math.min(...dados.filter(d => d.pessoa === pessoa).map(d => d.ini));
+  const lista = [];
+  for (let m = inicio; m <= mes; m++)
+    for (const d of doMes(m, pessoa).sort((a, b) => a.dia - b.dia || a.desc.localeCompare(b.desc)))
+      if (!(d.rec || []).includes(m)) lista.push({d, m});
+  return lista;
+}
+
+function imagemResumo(pessoa) {
+  const itens = abertas(pessoa);
+  const c = document.createElement('canvas');
+  c.width = 1080; c.height = 460 + itens.length * 130;
+  const g = c.getContext('2d');
+  const fonte = (tam, peso = 400, fam = '-apple-system, system-ui, sans-serif') => g.font = `${peso} ${tam}px ${fam}`;
+  const escrever = (t, x, y, cor, lado = 'left') => { g.fillStyle = cor; g.textAlign = lado; g.fillText(t, x, y); };
+  const cortar = (t, max) => {
+    if (g.measureText(t).width <= max) return t;
+    while (t && g.measureText(t + '…').width > max) t = t.slice(0, -1);
+    return t + '…';
+  };
+  const linha = y => { g.fillStyle = '#e2ded6'; g.fillRect(80, y, 920, 3); };
+  const nomeMes = m => new Date(Math.floor(m / 12), m % 12, 1)
+    .toLocaleDateString('pt-BR', {month:'long', year:'numeric'});
+
+  g.fillStyle = '#fcfbf8'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#94604c'; g.fillRect(0, 0, c.width, 16);
+  fonte(56, 500, 'ui-serif, Georgia, serif'); escrever('Resumo de despesas', 80, 130, '#33302c');
+  fonte(34); escrever(cortar(`${pessoa} · até ${nomeMes(mes)}`, 920), 80, 190, '#6d6963');
+  linha(240);
+  let y = 320;
+  for (const {d, m} of itens) {
+    const data = iso(m, d.dia).split('-').reverse().join('/');
+    const parcela = d.tipo === 2 ? ` · parcela ${m - d.ini + 1}/${d.n}` : '';
+    fonte(40, 600); escrever(reais(d.cent), 1000, y, '#33302c', 'right');
+    const sobra = 880 - g.measureText(reais(d.cent)).width;
+    fonte(40); escrever(cortar(d.desc, sobra), 80, y, '#33302c');
+    fonte(30); escrever(data + parcela, 80, y + 46, '#6d6963');
+    y += 130;
+  }
+  linha(y - 30);
+  fonte(36); escrever('Total em aberto', 80, y + 60, '#6d6963');
+  fonte(64, 700); escrever(reais(soma(itens.map(i => i.d))), 1000, y + 70, '#94604c', 'right');
+  return c;
+}
+
+$('resumo').onclick = async () => {
+  // gerado de forma síncrona para o iPhone aceitar o compartilhamento
+  const bin = atob(imagemResumo(filtro).toDataURL('image/png').split(',')[1]);
+  const arq = new File([Uint8Array.from(bin, x => x.charCodeAt(0))], 'resumo.png', {type:'image/png'});
+  if (navigator.canShare && navigator.canShare({files:[arq]})) {
+    try { await navigator.share({files:[arq]}); } catch (e) {}
+    return;
+  }
+  const link = el('a');
+  link.href = URL.createObjectURL(arq);
+  link.download = arq.name;
+  link.click();
+};
 
 $('exportar').onclick = async () => {
   const arq = new File([JSON.stringify(dados)], 'contas-backup.json', {type:'application/json'});
