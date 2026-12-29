@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Despesas">
-<meta name="theme-color" content="#eeede9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#232528" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e1d1b" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icone.png">
 <title>Despesas</title>
 <style>
-:root{color-scheme:light dark;--fundo:#eeede9;--cartao:#f9f8f5;--texto:#2e3033;--fraco:#66686a;--cor:#4f6d63;--ok:#4f7d62;--perigo:#a64d47}
-@media(prefers-color-scheme:dark){:root{--fundo:#232528;--cartao:#2d3034;--texto:#e4e2dd;--fraco:#a5a6a3;--cor:#55766b;--ok:#8fbda0;--perigo:#e0968e}}
+:root{color-scheme:light dark;--fundo:#f3f1ec;--cartao:#fcfbf8;--texto:#33302c;--fraco:#6d6963;--cor:#94604c;--ok:#5c7650;--perigo:#a4493f}
+@media(prefers-color-scheme:dark){:root{--fundo:#1e1d1b;--cartao:#2a2926;--texto:#d8d4cc;--fraco:#9e9a92;--cor:#94604c;--ok:#9aae88;--perigo:#d68f84}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--fundo);color:var(--texto);font:17px -apple-system,system-ui,sans-serif;padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;background:var(--fundo);color:var(--texto);display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 8px 10px}
 header b::first-letter{text-transform:uppercase}
-header b{display:block}
+header b{display:block;font-family:ui-serif,Georgia,serif;font-weight:500;font-size:21px}
 button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;min-width:44px;min-height:44px}
 ul{list-style:none;margin:12px;padding:0}
 li{display:flex;align-items:center;background:var(--cartao);border-radius:12px;margin-bottom:8px}
@@ -26,7 +26,7 @@ li.pago .marca{color:var(--ok)}
 li .item{flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:10px 14px 10px 0;min-width:0}
 .item span{overflow-wrap:anywhere}
 small{display:block;color:var(--fraco)}
-.vazio{text-align:center;color:var(--fraco);margin-top:60px}
+.vazio{background:none;justify-content:center;text-align:center;color:var(--fraco);margin-top:60px;padding:0 24px}
 footer{position:fixed;bottom:0;left:0;right:0;background:var(--cartao);display:flex;justify-content:space-between;align-items:center;padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
 footer strong{display:block;font-size:22px}
 #novo{background:var(--cor);color:#fff;border-radius:50%;width:58px;height:58px;font-size:32px}
