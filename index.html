@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Contas">
+<meta name="theme-color" content="#4338ca">
+<link rel="apple-touch-icon" href="icone.png">
+<title>Contas do Mês</title>
+<style>
+:root{color-scheme:light dark;--fundo:#f2f2f7;--cartao:#fff;--texto:#111;--fraco:#6b6b73;--cor:#4338ca}
+@media(prefers-color-scheme:dark){:root{--fundo:#000;--cartao:#1c1c1e;--texto:#fff;--fraco:#9a9aa2}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fundo);color:var(--texto);font:17px -apple-system,system-ui,sans-serif;padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;background:var(--cor);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 8px 10px}
+header b::first-letter{text-transform:uppercase}
+header b{display:block}
+button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;min-width:44px;min-height:44px}
+ul{list-style:none;margin:12px;padding:0}
+li{display:flex;align-items:center;background:var(--cartao);border-radius:12px;margin-bottom:8px}
+li .marca{font-size:26px;width:52px;color:var(--fraco)}
+li.pago .marca{color:#22a355}
+li .item{flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:10px 14px 10px 0;min-width:0}
+.item span{overflow-wrap:anywhere}
+small{display:block;color:var(--fraco)}
+.vazio{text-align:center;color:var(--fraco);margin-top:60px}
+footer{position:fixed;bottom:0;left:0;right:0;background:var(--cartao);display:flex;justify-content:space-between;align-items:center;padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+footer strong{display:block;font-size:22px}
+#novo{background:var(--cor);color:#fff;border-radius:50%;width:58px;height:58px;font-size:32px}
+.backup{display:flex;justify-content:center;gap:16px;font-size:15px;color:var(--fraco)}
+dialog{width:min(94vw,420px);border:0;border-radius:16px;padding:16px;background:var(--cartao);color:var(--texto)}
+dialog::backdrop{background:#0008}
+label{display:block;margin-bottom:10px;font-size:14px;color:var(--fraco)}
+input,select{display:block;width:100%;font-size:17px;padding:11px;margin-top:4px;border:1px solid #8886;border-radius:10px;background:var(--fundo);color:var(--texto);min-height:46px}
+.acoes{display:flex;justify-content:space-between;margin-top:8px}
+.principal{background:var(--cor);color:#fff;border-radius:10px;padding:0 24px}
+.excluir{display:block;width:100%;color:#e5484d}
+</style>
+</head>
+<body>
+<header>
+  <button id="ant" aria-label="Mês anterior">‹</button><b id="titulo"></b><button id="prox" aria-label="Próximo mês">›</button>
+</header>
+<ul id="lista"></ul>
+<div class="backup">
+  <button id="exportar">Salvar backup</button>
+  <button id="importar">Restaurar</button>
+  <input type="file" id="arquivo" accept=".json,application/json" hidden>
+</div>
+<footer>
+  <div><small id="total"></small><strong id="apagar"></strong></div>
+  <button id="novo" aria-label="Nova despesa">+</button>
+</footer>
+
+<dialog id="dlg">
+<form id="form">
+  <label>Descrição<input id="desc" required maxlength="80"></label>
+  <label id="rotValor">Valor<input id="valor" inputmode="numeric" required></label>
+  <label id="rotData">Vencimento<input id="data" type="date" required></label>
+  <label>Repetição<select id="tipo"><option value="0">Não repete</option><option value="1">Fixa (todo mês)</option><option value="2">Parcelada</option></select></label>
+  <label id="rotN">Qtd. de parcelas<input id="n" type="number" inputmode="numeric" min="2" max="360"></label>
+  <small id="aviso">A alteração vale deste mês em diante.</small>
+  <div class="acoes"><button type="button" id="cancelar">Cancelar</button><button class="principal">Salvar</button></div>
+  <div id="exclusoes">
+    <button type="button" class="excluir" data-x="mes">Excluir só este mês</button>
+    <button type="button" class="excluir" data-x="proximos">Excluir este e os próximos</button>
+    <button type="button" class="excluir" data-x="tudo">Excluir</button>
+  </div>
+</form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const CHAVE = 'contas-do-mes';
+let dados = [];
+try { dados = JSON.parse(localStorage.getItem(CHAVE)) || []; } catch (e) {}
+
+const hoje = new Date();
+let mes = hoje.getFullYear() * 12 + hoje.getMonth();
+let atual = null, dataOriginal = '', dividir = false;
+
+const reais = c => (c / 100).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const centavos = t => Number(t.replace(/\D/g, '').slice(0, 11));
+const diasNoMes = m => new Date(Math.floor(m / 12), m % 12 + 1, 0).getDate();
+const iso = (m, dia) => `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}-${String(Math.min(dia, diasNoMes(m))).padStart(2, '0')}`;
+
+function ocorre(d, m) {
+  if (m < d.ini || d.exc.includes(m) || (d.fim !== null && m > d.fim)) return false;
+  if (d.tipo === 1) return true;
+  if (d.tipo === 2) return m < d.ini + d.n;
+  return m === d.ini;
+}
+
+function gravar() {
+  try { localStorage.setItem(CHAVE, JSON.stringify(dados)); }
+  catch (e) { alert('Não foi possível salvar neste aparelho.'); }
+  desenhar();
+}
+
+function el(tag, texto, classe) {
+  const e = document.createElement(tag);
+  if (texto) e.textContent = texto;
+  if (classe) e.className = classe;
+  return e;
+}
+
+function desenhar() {
+  $('titulo').textContent = new Date(Math.floor(mes / 12), mes % 12, 1)
+    .toLocaleDateString('pt-BR', {month:'long', year:'numeric'});
+  const itens = dados.filter(d => ocorre(d, mes))
+    .sort((a, b) => a.dia - b.dia || a.desc.localeCompare(b.desc));
+  $('lista').replaceChildren();
+  let total = 0, falta = 0;
+  for (const d of itens) {
+    const pago = d.pagos.includes(mes);
+    total += d.cent;
+    if (!pago) falta += d.cent;
+    const li = el('li', '', pago ? 'pago' : '');
+    const marca = el('button', pago ? '●' : '○', 'marca');
+    marca.setAttribute('aria-label', pago ? 'Marcar como não pago' : 'Marcar como pago');
+    marca.onclick = () => {
+      d.pagos = pago ? d.pagos.filter(m => m !== mes) : [...d.pagos, mes];
+      gravar();
+    };
+    let detalhe = 'Dia ' + Math.min(d.dia, diasNoMes(mes));
+    if (d.tipo === 1) detalhe += ' · Fixa';
+    if (d.tipo === 2) detalhe += ` · ${mes - d.ini + 1}/${d.n}`;
+    const nome = el('span', d.desc);
+    nome.append(el('small', detalhe));
+    const item = el('button', '', 'item');
+    item.append(nome, el('b', reais(d.cent)));
+    item.onclick = () => abrir(d);
+    li.append(marca, item);
+    $('lista').append(li);
+  }
+  if (!itens.length) $('lista').append(el('li', 'Nada neste mês. Toque em + para adicionar.', 'vazio'));
+  $('total').textContent = 'Total ' + reais(total);
+  $('apagar').textContent = 'A pagar ' + reais(falta);
+}
+
+function ajustar() {
+  const tipo = Number($('tipo').value);
+  $('rotValor').firstChild.textContent = tipo === 2 ? 'Valor de cada parcela' : 'Valor';
+  $('rotData').firstChild.textContent = tipo && !dividir ? 'Primeiro vencimento' : 'Vencimento';
+  $('rotN').hidden = tipo !== 2;
+  $('n').required = tipo === 2;
+  $('n').disabled = tipo !== 2;
+}
+
+function abrir(d) {
+  atual = d;
+  dividir = !!d && d.tipo === 1 && mes > d.ini;
+  $('form').reset();
+  dataOriginal = d ? iso(dividir ? mes : d.ini, d.dia) : iso(mes, hoje.getDate());
+  $('desc').value = d ? d.desc : '';
+  $('valor').value = d ? reais(d.cent) : '';
+  $('data').value = dataOriginal;
+  $('data').min = dividir ? iso(mes, 1) : '';
+  $('data').max = dividir ? iso(mes, 31) : '';
+  $('tipo').value = d ? d.tipo : 0;
+  $('n').value = d && d.tipo === 2 ? d.n : '';
+  $('aviso').hidden = !dividir;
+  $('exclusoes').hidden = !d;
+  if (d) {
+    document.querySelector('[data-x=mes]').hidden = d.tipo === 0;
+    document.querySelector('[data-x=proximos]').hidden = d.tipo === 0 || mes === d.ini;
+    document.querySelector('[data-x=tudo]').textContent = d.tipo ? 'Excluir todos os meses' : 'Excluir';
+  }
+  ajustar();
+  $('dlg').showModal();
+}
+
+$('form').onsubmit = ev => {
+  ev.preventDefault();
+  const desc = $('desc').value.trim(), cent = centavos($('valor').value);
+  if (!desc || !cent) return alert('Preencha a descrição e o valor.');
+  const texto = $('data').value;
+  const [a, m, diaEscolhido] = texto.split('-').map(Number);
+  const ini = a * 12 + m - 1;
+  const dia = atual && texto === dataOriginal ? atual.dia : diaEscolhido;
+  const tipo = Number($('tipo').value);
+  const n = tipo === 2 ? Number($('n').value) : 1;
+  const novo = {desc, cent, ini, dia, tipo, n};
+  if (atual && !dividir) {
+    const desloca = ini - atual.ini;
+    atual.pagos = atual.pagos.map(x => x + desloca);
+    atual.exc = atual.exc.map(x => x + desloca);
+    atual.fim = tipo === atual.tipo && atual.fim !== null ? atual.fim + desloca : null;
+    Object.assign(atual, novo);
+  } else {
+    Object.assign(novo, {id: Date.now() + '-' + Math.random(), fim: null, pagos: [], exc: []});
+    if (atual) {
+      if (tipo === 1) novo.fim = atual.fim;
+      novo.pagos = atual.pagos.filter(x => x >= mes);
+      novo.exc = atual.exc.filter(x => x >= mes);
+      atual.pagos = atual.pagos.filter(x => x < mes);
+      atual.fim = mes - 1;
+    }
+    dados.push(novo);
+  }
+  $('dlg').close();
+  gravar();
+};
+
+$('exclusoes').onclick = ev => {
+  const x = ev.target.dataset.x;
+  if (!x || !confirm(ev.target.textContent + '?')) return;
+  if (x === 'mes') atual.exc.push(mes);
+  if (x === 'proximos') atual.fim = mes - 1;
+  if (x === 'tudo') dados = dados.filter(d => d !== atual);
+  $('dlg').close();
+  gravar();
+};
+
+$('valor').oninput = () => {
+  const c = centavos($('valor').value);
+  $('valor').value = c ? reais(c) : '';
+};
+$('tipo').onchange = ajustar;
+$('cancelar').onclick = () => $('dlg').close();
+$('novo').onclick = () => abrir(null);
+$('ant').onclick = () => { mes--; desenhar(); };
+$('prox').onclick = () => { mes++; desenhar(); };
+
+$('exportar').onclick = async () => {
+  const arq = new File([JSON.stringify(dados)], 'contas-backup.json', {type:'application/json'});
+  if (navigator.canShare && navigator.canShare({files:[arq]})) {
+    try { await navigator.share({files:[arq]}); } catch (e) {}
+    return;
+  }
+  const link = el('a');
+  link.href = URL.createObjectURL(arq);
+  link.download = arq.name;
+  link.click();
+};
+$('importar').onclick = () => $('arquivo').click();
+$('arquivo').onchange = async () => {
+  try {
+    const lido = JSON.parse(await $('arquivo').files[0].text());
+    const ok = Array.isArray(lido) && lido.every(d => typeof d.desc === 'string' &&
+      Number.isFinite(d.cent) && Number.isFinite(d.ini) && Array.isArray(d.pagos) && Array.isArray(d.exc));
+    if (!ok) throw 0;
+    if (confirm('Substituir os dados atuais pelo backup?')) { dados = lido; gravar(); }
+  } catch (e) { alert('Arquivo de backup inválido.'); }
+  $('arquivo').value = '';
+};
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+desenhar();
+</script>
+</body>
+</html>
