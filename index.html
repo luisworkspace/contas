@@ -5,23 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Despesas">
-<meta name="theme-color" content="#4338ca">
+<meta name="theme-color" content="#eeede9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#232528" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icone.png">
 <title>Despesas</title>
 <style>
-:root{color-scheme:light dark;--fundo:#f2f2f7;--cartao:#fff;--texto:#111;--fraco:#6b6b73;--cor:#4338ca}
-@media(prefers-color-scheme:dark){:root{--fundo:#000;--cartao:#1c1c1e;--texto:#fff;--fraco:#9a9aa2}}
+:root{color-scheme:light dark;--fundo:#eeede9;--cartao:#f9f8f5;--texto:#2e3033;--fraco:#66686a;--cor:#4f6d63;--ok:#4f7d62;--perigo:#a64d47}
+@media(prefers-color-scheme:dark){:root{--fundo:#232528;--cartao:#2d3034;--texto:#e4e2dd;--fraco:#a5a6a3;--cor:#55766b;--ok:#8fbda0;--perigo:#e0968e}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--fundo);color:var(--texto);font:17px -apple-system,system-ui,sans-serif;padding-bottom:calc(130px + env(safe-area-inset-bottom))}
-header{position:sticky;top:0;background:var(--cor);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 8px 10px}
+header{position:sticky;top:0;background:var(--fundo);color:var(--texto);display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 8px 10px}
 header b::first-letter{text-transform:uppercase}
 header b{display:block}
 button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;min-width:44px;min-height:44px}
 ul{list-style:none;margin:12px;padding:0}
 li{display:flex;align-items:center;background:var(--cartao);border-radius:12px;margin-bottom:8px}
 li .marca{font-size:26px;width:52px;color:var(--fraco)}
-li.pago .marca{color:#22a355}
+li.pago .marca{color:var(--ok)}
 li .item{flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:10px 14px 10px 0;min-width:0}
 .item span{overflow-wrap:anywhere}
 small{display:block;color:var(--fraco)}
@@ -36,7 +37,7 @@ label{display:block;margin-bottom:10px;font-size:14px;color:var(--fraco)}
 input,select{display:block;width:100%;font-size:17px;padding:11px;margin-top:4px;border:1px solid #8886;border-radius:10px;background:var(--fundo);color:var(--texto);min-height:46px}
 .acoes{display:flex;justify-content:space-between;margin-top:8px}
 .principal{background:var(--cor);color:#fff;border-radius:10px;padding:0 24px}
-.excluir{display:block;width:100%;color:#e5484d}
+.excluir{display:block;width:100%;color:var(--perigo)}
 #pessoas{display:flex;gap:8px;overflow-x:auto;padding:12px 12px 0}
 #pessoas button{flex-shrink:0;background:var(--cartao);border-radius:22px;padding:6px 16px;white-space:nowrap;font-size:15px}
 #pessoas button.ativo{background:var(--cor);color:#fff}
